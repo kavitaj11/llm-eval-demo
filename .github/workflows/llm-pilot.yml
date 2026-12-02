@@ -1,6 +1,9 @@
 name: LLM Eval Agent live pilot
 
 on:
+  push:
+    branches: [pilot/prompt-comparison-setup]
+    paths: [pilot/run.json]
   workflow_dispatch:
     inputs:
       pull_request:
@@ -12,7 +15,10 @@ permissions: {}
 
 jobs:
   compare:
-    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    if: >-
+      github.ref_type == 'branch' &&
+      (github.ref_name == github.event.repository.default_branch ||
+       (github.event_name == 'push' && github.ref_name == 'pilot/prompt-comparison-setup'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: llm-eval-pilot
@@ -41,11 +47,15 @@ jobs:
           PR_NUMBER: ${{ inputs.pull_request }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            PR_NUMBER=$(gh api --method GET -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/pilot/run.json" -f ref="$GITHUB_SHA" | jq -er '.pull_request')
+          fi
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "Use a positive pull request number."; exit 1; }
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
-          jq -e --arg repo "$GITHUB_REPOSITORY" '
-            .state == "open" and .head.repo.full_name == $repo and .base.repo.full_name == $repo and .base.ref == "main"
-          ' <<< "$pr" >/dev/null || { echo "Use an open pull request targeting main within this repository."; exit 1; }
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+            .state == "open" and .head.repo.full_name == $repo and .base.repo.full_name == $repo and (.base.ref == $branch) and ($branch == "main" or .head.ref == "pilot/return-window-regression")
+          ' <<< "$pr" >/dev/null || { echo "Use an open pilot pull request targeting the workflow branch."; exit 1; }
           base=$(jq -er '.base.sha' <<< "$pr")
           head=$(jq -er '.head.sha' <<< "$pr")
           [[ "$base" =~ ^[0-9a-f]{40}$ && "$head" =~ ^[0-9a-f]{40}$ ]] || exit 1
