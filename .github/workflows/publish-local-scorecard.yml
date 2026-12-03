@@ -1,0 +1,68 @@
+name: Publish the local-model pilot scorecard
+
+on:
+  push:
+    branches: [pilot/local-scorecard]
+    paths: [pilot/local-evidence.json]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the redacted local report
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify the evaluated inputs and post the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          evidence=pilot/local-evidence.json
+          report=pilot/local-summary.md
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/6")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .state == "open" and .head.repo.full_name == $repo and .base.repo.full_name == $repo
+          ' <<< "$pr" > /dev/null
+          base=$(jq -er '.base.sha' <<< "$pr")
+          head=$(jq -er '.head.sha' <<< "$pr")
+          jq -e --arg base "$base" --arg head "$head" '
+            .mode == "live" and .provider == "ollama" and
+            .baseline.commit == $base and .candidate.commit == $head and
+            (.outcome == "pass" or .outcome == "policy_failed")
+          ' "$evidence" > /dev/null
+
+          verify_file() {
+            local path="$1" commit="$2" field="$3" expected actual
+            expected=$(jq -er "$field" "$evidence")
+            actual=$(gh api --method GET -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/$path" -f ref="$commit" | sha256sum | cut -d ' ' -f 1)
+            [[ "$actual" == "$expected" ]]
+          }
+          verify_file pilot/support-policy.md "$base" '.baseline.prompt_sha256'
+          verify_file pilot/support-policy.md "$head" '.candidate.prompt_sha256'
+          verify_file pilot/cases.json "$base" '.suite_sha256'
+          summary="$RUNNER_TEMP/llm-eval-local-summary.md"
+          {
+            printf 'Inference ran in Ollama on a local workstation. GitHub verified the prompt and suite fingerprints before publishing this scorecard.\n\n'
+            cat "$report"
+          } > "$summary"
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+
+          read -r conclusion title < <(jq -r '
+            if .outcome == "pass" then "success Evaluation policy passed"
+            else "neutral Evaluation policy failed" end
+          ' "$evidence")
+          jq -n --arg sha "$head" --arg conclusion "$conclusion" --arg title "$title" \
+            --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --rawfile summary "$summary" '
+              {name: "LLM Eval Agent / Local model scorecard (advisory)", head_sha: $sha,
+               status: "completed", conclusion: $conclusion, details_url: $url,
+               output: {title: $title, summary: $summary}}
+            ' | gh api --method POST "repos/$GITHUB_REPOSITORY/check-runs" --input - --jq .html_url

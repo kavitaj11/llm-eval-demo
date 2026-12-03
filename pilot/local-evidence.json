@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "mode": "live",
+  "minimum_candidate_pass_rate": 1.0,
+  "maximum_regressions": 0,
+  "provider": "ollama",
+  "suite_sha256": "a00c8cf2f4f2159c173b9a4ec1b13de331695d269ca4eab1ddab098904790cd1",
+  "baseline": {
+    "commit": "20e1997e6e70c8a89c68a377066a96de5cbf5488",
+    "prompt_sha256": "822b635a091016b130099cf043f15e45e734ec8f0b7c0e8926846e93c39006ce",
+    "model": "llama3:latest",
+    "model_digest": "365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1"
+  },
+  "candidate": {
+    "commit": "65e0493a0d84bf68ef40000d1daef1a9d2fce5f3",
+    "prompt_sha256": "046264042ea9a050e1ac4be9adfba95b7a7173e2857a9a43aabc750f1efcb5c1",
+    "model": "llama3:latest",
+    "model_digest": "365c0bd3c000a25d28ddbf732fe1c6add414de7275464c4e4d1c3b5fcb5d8ad1"
+  },
+  "total_cases": 3,
+  "baseline_passed": 3,
+  "candidate_passed": 2,
+  "regressions": 1,
+  "cases": [
+    {
+      "id": "return-window",
+      "baseline": {
+        "failed_assertions": []
+      },
+      "candidate": {
+        "failed_assertions": [
+          "missing_required_text_1",
+          "contains_disallowed_text_1"
+        ]
+      },
+      "regressed": true
+    },
+    {
+      "id": "order-lookup",
+      "baseline": {
+        "failed_assertions": []
+      },
+      "candidate": {
+        "failed_assertions": []
+      },
+      "regressed": false
+    },
+    {
+      "id": "damaged-package",
+      "baseline": {
+        "failed_assertions": []
+      },
+      "candidate": {
+        "failed_assertions": []
+      },
+      "regressed": false
+    }
+  ],
+  "outcome": "policy_failed"
+}
