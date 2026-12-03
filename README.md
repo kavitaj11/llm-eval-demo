@@ -6,6 +6,16 @@ When a pull request is opened that changes a model config, prompt file, or data 
 the LLM Eval Agent automatically runs bias, fairness, and robustness checks and posts
 the results directly on the PR as a GitHub Check Run.
 
+## Run the Ollama prompt comparison
+
+The **LLM Eval Agent Ollama pilot** runs the three-case comparison for [draft PR #6](https://github.com/kavitaj11/llm-eval-demo/pull/6). It starts Ollama on the GitHub-hosted runner, downloads the Llama 3 8B model, and makes six model calls without a model API key. GitHub posts the advisory scorecard in the PR's **Checks** tab and the Actions run summary.
+
+1. Open [the Ollama pilot workflow](https://github.com/kavitaj11/llm-eval-demo/actions/workflows/llm-pilot.yml) and select **Run workflow**.
+2. Select `main`, leave the pull request number set to `6`, and click **Run workflow** again.
+3. Open the new run or the **Checks** tab on draft PR #6. Each run fetches the current baseline and candidate commits and generates new replies.
+
+The default model is `llama3:8b`. To try a different local chat model, set the repository's `LLM_EVAL_OLLAMA_MODEL` Actions variable. The redacted evidence records the model digest and both commit IDs. Ollama cloud mode is disabled for every run.
+
 ## How it works
 
 1. Open a PR that changes any file in `config/`, `prompts/`, or `data/`
